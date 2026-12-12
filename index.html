@@ -1,0 +1,691 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>台灣地震即時監測系統</title>
+
+<!-- Leaflet 真實地圖 -->
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #081321;
+  color: #edf5fc;
+  font-family: "Noto Sans TC", sans-serif;
+}
+
+main {
+  max-width: 1400px;
+  margin: auto;
+  padding: 24px;
+}
+
+header { margin-bottom: 20px; }
+
+h1 {
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  color: #9bb0c5;
+  font-size: 13px;
+}
+
+.panel {
+  background: #12243a;
+  border: 1px solid #29415b;
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 15px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+input, select {
+  background: #091827;
+  border: 1px solid #38516b;
+  color: white;
+  border-radius: 8px;
+  padding: 11px;
+}
+
+input { flex: 1; min-width: 230px; }
+
+button {
+  background: #55d5df;
+  color: #06202a;
+  border: none;
+  border-radius: 8px;
+  padding: 11px 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: #29435f;
+  color: white;
+}
+
+.notice {
+  background: #332b1c;
+  padding: 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  margin-bottom: 15px;
+  line-height: 1.6;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.metric {
+  background: #142941;
+  padding: 15px;
+  border-radius: 12px;
+}
+
+.metric label {
+  color: #9bb0c5;
+  font-size: 12px;
+}
+
+.metric strong {
+  display: block;
+  font-size: 25px;
+  margin-top: 8px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 1.4fr 0.8fr;
+  gap: 15px;
+}
+
+#map {
+  height: 560px;
+  width: 100%;
+  border-radius: 10px;
+}
+
+.events {
+  display: grid;
+  gap: 9px;
+}
+
+.event {
+  background: #0b1929;
+  border: 1px solid #29415b;
+  border-radius: 9px;
+  padding: 11px;
+  font-size: 12px;
+}
+
+.event small {
+  color: #9bb0c5;
+  display: block;
+  margin-top: 5px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 11px;
+  color: #9bb0c5;
+}
+
+.legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+th, td {
+  padding: 11px;
+  border-bottom: 1px solid #29415b;
+  text-align: left;
+}
+
+th { color: #9bb0c5; }
+
+.table-wrap { overflow-x: auto; }
+
+@media(max-width:900px) {
+  .layout { grid-template-columns: 1fr; }
+  .metrics { grid-template-columns: repeat(2,1fr); }
+  #map { height: 450px; }
+}
+
+@media(max-width:560px) {
+  main { padding: 12px; }
+  h1 { font-size: 25px; }
+  input { min-width: 100%; }
+  #map { height: 380px; }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+  <h1>🌏 台灣地震即時監測</h1>
+  <div class="subtitle">
+    中央氣象署 OpenData × OpenStreetMap
+  </div>
+</header>
+
+<section class="panel">
+  <div class="controls">
+    <input
+      id="apiKey"
+      type="password"
+      placeholder="請輸入中央氣象署 API 授權碼">
+
+    <select id="region">
+      <option value="全部">全部地區</option>
+      <option>臺北市</option>
+      <option>新北市</option>
+      <option>基隆市</option>
+      <option>桃園市</option>
+      <option>新竹市</option>
+      <option>新竹縣</option>
+      <option>苗栗縣</option>
+      <option>臺中市</option>
+      <option>彰化縣</option>
+      <option>南投縣</option>
+      <option>雲林縣</option>
+      <option>嘉義市</option>
+      <option>嘉義縣</option>
+      <option>臺南市</option>
+      <option>高雄市</option>
+      <option>屏東縣</option>
+      <option>宜蘭縣</option>
+      <option>花蓮縣</option>
+      <option>臺東縣</option>
+      <option>澎湖縣</option>
+      <option>金門縣</option>
+      <option>連江縣</option>
+      <option>臺灣附近海域</option>
+    </select>
+
+    <select id="period">
+      <option value="24">近24小時</option>
+      <option value="72">近3天</option>
+      <option value="168" selected>近7天</option>
+      <option value="720">近30天</option>
+      <option value="all">全部</option>
+    </select>
+
+    <button onclick="connectAPI()">連線並載入</button>
+    <button class="secondary" onclick="loadData()">立即更新</button>
+  </div>
+</section>
+
+<div class="notice" id="notice">
+  請輸入中央氣象署 API 授權碼後開始監測。
+</div>
+
+<section class="metrics">
+  <div class="metric">
+    <label>地震筆數</label>
+    <strong id="count">—</strong>
+  </div>
+  <div class="metric">
+    <label>最大規模</label>
+    <strong id="maxMag">—</strong>
+  </div>
+  <div class="metric">
+    <label>最大震度</label>
+    <strong id="maxInt">—</strong>
+  </div>
+  <div class="metric">
+    <label>最新發震時間</label>
+    <strong id="latest" style="font-size:15px">—</strong>
+  </div>
+</section>
+
+<section class="layout">
+
+  <div class="panel">
+    <h3>📍 地震震央分布地圖</h3>
+
+    <div id="map"></div>
+
+    <div class="legend">
+      <span><i style="background:#239b70"></i>M 0–2.9</span>
+      <span><i style="background:#159db1"></i>M 3–3.9</span>
+      <span><i style="background:#e79b20"></i>M 4–4.9</span>
+      <span><i style="background:#d9364b"></i>M 5+</span>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h3>最新地震事件</h3>
+      <div class="events" id="events">
+        等待資料載入
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>地區事件統計</h3>
+      <div id="regionStats">等待資料載入</div>
+    </div>
+  </div>
+
+</section>
+
+<section class="panel">
+  <h3>地震報告明細</h3>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>發震時間</th>
+          <th>震央位置</th>
+          <th>規模</th>
+          <th>深度</th>
+          <th>震度</th>
+        </tr>
+      </thead>
+      <tbody id="rows">
+        <tr><td colspan="5">尚無資料</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer class="subtitle">
+  資料來源：中央氣象署 OpenData
+  <br>
+  地圖圖資 © OpenStreetMap contributors
+  <br>
+  本系統為地震報告監測工具，不提供秒級地震預警。
+</footer>
+
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const API =
+  "https://opendata.cwa.gov.tw/api/v1/rest/datastore/";
+
+let apiKey = "";
+let allEvents = [];
+let timer = null;
+
+const counties = [
+  "臺北市","新北市","基隆市","桃園市",
+  "新竹市","新竹縣","苗栗縣","臺中市",
+  "彰化縣","南投縣","雲林縣","嘉義市",
+  "嘉義縣","臺南市","高雄市","屏東縣",
+  "宜蘭縣","花蓮縣","臺東縣","澎湖縣",
+  "金門縣","連江縣"
+];
+
+// 初始化真實地圖
+const map = L.map("map").setView([23.7,120.95],7);
+
+L.tileLayer(
+  "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {
+    maxZoom:19,
+    attribution:
+    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }
+).addTo(map);
+
+const markerLayer = L.layerGroup().addTo(map);
+
+function getCounty(location) {
+  return counties.find(c => location.includes(c))
+    || (/海域|海岸|近海/.test(location)
+    ? "臺灣附近海域" : "");
+}
+
+function deepFind(obj, keys) {
+  if (!obj || typeof obj !== "object") return null;
+
+  for (const key of keys) {
+    if (obj[key] != null && typeof obj[key] !== "object")
+      return obj[key];
+  }
+
+  for (const value of Object.values(obj)) {
+    if (value && typeof value === "object") {
+      const result = deepFind(value, keys);
+      if (result != null && result !== "") return result;
+    }
+  }
+
+  return null;
+}
+
+function parseRecord(record, type) {
+  const info = record.EarthquakeInfo || record;
+  const epicenter = info.Epicenter || {};
+  const magnitude = info.EarthquakeMagnitude || {};
+
+  const location =
+    epicenter.EpicenterLocation ||
+    epicenter.Location ||
+    info.EpicenterLocation ||
+    record.Location ||
+    deepFind(record, ["EpicenterLocation"]) ||
+    "地點未提供";
+
+  return {
+    time: info.OriginTime || record.OriginTime,
+    lat: Number(
+      epicenter.EpicenterLatitude ??
+      epicenter.Latitude ??
+      info.EpicenterLatitude ??
+      deepFind(record, ["EpicenterLatitude"])
+    ),
+    lon: Number(
+      epicenter.EpicenterLongitude ??
+      epicenter.Longitude ??
+      info.EpicenterLongitude ??
+      deepFind(record, ["EpicenterLongitude"])
+    ),
+    location: String(location),
+    county: getCounty(String(location)),
+    mag: Number(
+      magnitude.MagnitudeValue ??
+      info.MagnitudeValue ??
+      deepFind(record, ["MagnitudeValue"])
+    ),
+    depth: Number(
+      info.FocalDepth ??
+      deepFind(record, ["FocalDepth"])
+    ),
+    intensity:
+      deepFind(record, ["MaximumIntensity","MaxIntensity"]) || "—",
+    type
+  };
+}
+
+async function fetchDataset(id,type) {
+  const url = API + id + "?" +
+    new URLSearchParams({
+      Authorization: apiKey,
+      format: "JSON"
+    });
+
+  const response = await fetch(url);
+
+  if (!response.ok)
+    throw new Error("HTTP " + response.status);
+
+  const json = await response.json();
+
+  const records =
+    json.records?.Earthquake ||
+    json.records?.earthquake ||
+    [];
+
+  return records
+    .map(r => parseRecord(r,type))
+    .filter(e => e.time);
+}
+
+async function connectAPI() {
+  apiKey = document.getElementById("apiKey").value.trim();
+
+  if (!apiKey) {
+    document.getElementById("notice").textContent =
+      "請先輸入 API 授權碼。";
+    return;
+  }
+
+  await loadData();
+
+  if (timer) clearInterval(timer);
+
+  timer = setInterval(loadData,60000);
+}
+
+async function loadData() {
+  if (!apiKey) return;
+
+  document.getElementById("notice").textContent =
+    "正在取得中央氣象署資料…";
+
+  try {
+    const results = await Promise.allSettled([
+      fetchDataset("E-A0015-001","顯著有感"),
+      fetchDataset("E-A0016-001","小區域有感")
+    ]);
+
+    const successful = results.filter(
+      result => result.status === "fulfilled"
+    );
+
+    if (!successful.length)
+      throw new Error("兩個資料集均無法讀取");
+
+    const combined = successful.flatMap(
+      result => result.value
+    );
+
+    if (combined.length) {
+      const unique = new Map();
+
+      combined.forEach(e => {
+        unique.set(
+          [e.time,e.location,e.mag,e.type].join("|"),
+          e
+        );
+      });
+
+      allEvents = [...unique.values()].sort(
+        (a,b) => new Date(b.time) - new Date(a.time)
+      );
+    }
+
+    document.getElementById("notice").textContent =
+      "官方資料更新完成，目前載入 " +
+      allEvents.length + " 筆。";
+
+    render();
+
+  } catch(error) {
+    document.getElementById("notice").textContent =
+      "資料讀取失敗：" + error.message +
+      "。請檢查授權碼或網路。若為跨來源限制，請使用後端代理。";
+  }
+}
+
+function getFiltered() {
+  const region = document.getElementById("region").value;
+  const period = document.getElementById("period").value;
+  const now = Date.now();
+
+  return allEvents.filter(e => {
+    const time = new Date(e.time).getTime();
+
+    const within =
+      period === "all" ||
+      (Number.isFinite(time) &&
+       now-time <= Number(period)*3600000);
+
+    const locationMatch =
+      region === "全部" ||
+      e.county === region ||
+      e.location.includes(region);
+
+    return within && locationMatch;
+  });
+}
+
+function render() {
+  const data = getFiltered();
+
+  const magnitudes = data
+    .map(e => e.mag)
+    .filter(Number.isFinite);
+
+  const maxMagnitude = magnitudes.length
+    ? Math.max(...magnitudes) : null;
+
+  document.getElementById("count").textContent =
+    data.length + " 筆";
+
+  document.getElementById("maxMag").textContent =
+    maxMagnitude === null
+    ? "—" : "M " + maxMagnitude.toFixed(1);
+
+  document.getElementById("maxInt").textContent =
+    data.length ? "依官方報告" : "—";
+
+  document.getElementById("latest").textContent =
+    data[0]
+    ? new Date(data[0].time).toLocaleString("zh-TW")
+    : "—";
+
+  document.getElementById("events").innerHTML =
+    data.slice(0,6).map(e => `
+      <div class="event">
+        <b>${escapeHTML(e.location)}</b>
+        <div>規模：${Number.isFinite(e.mag)
+          ? "M " + e.mag.toFixed(1) : "—"}</div>
+        <small>${escapeHTML(e.time)}</small>
+      </div>
+    `).join("") || "目前沒有符合條件的事件";
+
+  document.getElementById("rows").innerHTML =
+    data.slice(0,100).map(e => `
+      <tr>
+        <td>${escapeHTML(e.time)}</td>
+        <td>${escapeHTML(e.location)}</td>
+        <td>${Number.isFinite(e.mag)
+          ? "M " + e.mag.toFixed(1) : "—"}</td>
+        <td>${Number.isFinite(e.depth)
+          ? e.depth + " km" : "—"}</td>
+        <td>${escapeHTML(e.intensity)}</td>
+      </tr>
+    `).join("") ||
+    '<tr><td colspan="5">沒有符合條件的資料</td></tr>';
+
+  renderStats(data);
+  renderMap(data);
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  }[c]));
+}
+
+function renderStats(data) {
+  const counts = {};
+
+  data.forEach(e => {
+    const name = e.county || "未分類";
+    counts[name] = (counts[name] || 0) + 1;
+  });
+
+  document.getElementById("regionStats").innerHTML =
+    Object.entries(counts)
+      .sort((a,b) => b[1]-a[1])
+      .slice(0,8)
+      .map(([name,count]) =>
+        `<p>${escapeHTML(name)}：${count} 筆</p>`
+      ).join("") || "尚無資料";
+}
+
+function renderMap(data) {
+  markerLayer.clearLayers();
+
+  const points = [];
+
+  data.forEach(e => {
+    if (
+      !Number.isFinite(e.lat) ||
+      !Number.isFinite(e.lon) ||
+      e.lat < 20 || e.lat > 27 ||
+      e.lon < 118 || e.lon > 124
+    ) return;
+
+    const mag = Number.isFinite(e.mag) ? e.mag : 1;
+
+    const color =
+      mag >= 5 ? "#d9364b" :
+      mag >= 4 ? "#e79b20" :
+      mag >= 3 ? "#159db1" : "#239b70";
+
+    const marker = L.circleMarker(
+      [e.lat,e.lon],
+      {
+        radius: Math.max(5,Math.min(16,4+mag*1.8)),
+        color:"#ffffff",
+        weight:1.5,
+        fillColor:color,
+        fillOpacity:0.9
+      }
+    );
+
+    marker.bindPopup(`
+      <b>${escapeHTML(e.location)}</b><br>
+      規模：${Number.isFinite(e.mag)
+        ? "M " + e.mag.toFixed(1) : "—"}<br>
+      深度：${Number.isFinite(e.depth)
+        ? e.depth + " km" : "—"}<br>
+      發震時間：${escapeHTML(e.time)}<br>
+      震央座標：${e.lat.toFixed(3)},
+      ${e.lon.toFixed(3)}
+    `);
+
+    marker.addTo(markerLayer);
+    points.push([e.lat,e.lon]);
+  });
+
+  if (points.length === 1) {
+    map.setView(points[0],9);
+  } else if (points.length > 1) {
+    map.fitBounds(points,{padding:[25,25],maxZoom:9});
+  } else {
+    map.setView([23.7,120.95],7);
+  }
+}
+
+document.getElementById("region")
+  .addEventListener("change",render);
+
+document.getElementById("period")
+  .addEventListener("change",render);
+
+</script>
+</body>
+</html>
